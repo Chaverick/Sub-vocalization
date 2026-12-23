@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Secrets & local config
+.env
+.env.local
+
+# Recorded video / audio / RF session data (private!)
+data/
+recordings/
+*.mp4
+*.mov
+*.avi
+*.wav
+*.npz
+*.h5
+
+# IDE / OS
+.DS_Store
+.vscode/
+.idea/
+.pytest_cache/

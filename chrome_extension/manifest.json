@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Sub-vocalization — Shadow Lip Reader",
+  "version": "0.2.0",
+  "description": "Shadow-mode voice + lip dictation side panel that learns your lips daily and alerts you at 90/95/98/99% milestones.",
+  "permissions": ["sidePanel", "activeTab", "scripting", "clipboardWrite"],
+  "host_permissions": ["http://127.0.0.1:8765/*", "http://localhost:8765/*"],
+  "action": {
+    "default_title": "Open Sub-vocalization Side Panel"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "commands": {
+    "toggle-record": {
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "Alt+Shift+S"
+      },
+      "description": "Start or stop Shadow/Silent lip recording"
+    },
+    "insert-last": {
+      "suggested_key": {
+        "default": "Alt+Shift+V",
+        "mac": "Alt+Shift+V"
+      },
+      "description": "Insert latest transcript into the active chat box"
+    }
+  }
+}
