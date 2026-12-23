@@ -1,16 +1,34 @@
 // Quiet Voice (Sub-vocalization) — Calm Still-Rhythm Web App & Chrome Side Panel Controller
 // Features:
-//  - Zero-terminal hosted Web App mode + Chrome Extension Side Panel compatibility
-//  - Optional Passcode lock (X-App-Passcode) when deployed on Railway/Render/Cloud Run
+//  - Hosted on GitHub Pages + Cloudflare Worker/D1 + GitHub Actions Gmail ($0/mo stack)
+//  - Optional Passcode lock (X-App-Passcode) for private workspace security
 //  - Document Picture-in-Picture "Mini-window" (floats over Slack/ChatGPT/any app!)
 //  - 25 FPS Dual-View [FACE | LIPS 2x] capture with LipGuard & 0.4s post-release tail
 //  - Shadow Mode (instant Voice STT + background lip eval) + Inline typo correction feedback
 //  - Plain-English Progress view (Clean vs. Degraded Model-vs-Input Attribution + Milestones)
 
 const IS_EXTENSION = typeof chrome !== "undefined" && Boolean(chrome.runtime?.id);
-let API_BASE = window.location.protocol.startsWith("http")
-  ? window.location.origin
-  : localStorage.getItem("quietvoice:api_base") || "http://127.0.0.1:8765";
+const IS_GITHUB_PAGES = window.location.hostname.endsWith(".github.io");
+const USES_EXTERNAL_API = IS_EXTENSION || IS_GITHUB_PAGES || !window.location.protocol.startsWith("http");
+
+function resolveInitialApiBase() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = (params.get("api") || "").trim().replace(/\/+$/, "");
+    if (fromQuery) {
+      localStorage.setItem("quietvoice:api_base", fromQuery);
+      return fromQuery;
+    }
+  } catch {}
+  if (USES_EXTERNAL_API) {
+    const saved = (localStorage.getItem("quietvoice:api_base") || "").trim().replace(/\/+$/, "");
+    if (saved) return saved;
+    return IS_GITHUB_PAGES ? "" : "http://127.0.0.1:8765";
+  }
+  return window.location.origin;
+}
+
+let API_BASE = resolveInitialApiBase();
 
 const POST_RELEASE_TAIL_MS = 400;
 const CLEAN_MIN_VIS = 0.85;
@@ -133,14 +151,24 @@ function updateHeroCopy() {
 async function initBackend() {
   if (IS_EXTENSION) {
     $("insertBtn").classList.remove("hidden");
+  }
+  if (USES_EXTERNAL_API) {
     $("serverUrlRow").classList.remove("hidden");
     $("serverUrlInput").value = API_BASE;
   }
+  if (!API_BASE) {
+    $("workerSetupCard").classList.remove("hidden");
+    $("statusKicker").textContent = "Connect your Cloudflare Worker";
+    $("backendInfo").textContent = "Paste your Worker URL to connect";
+    $("smtpBadge").textContent = "Not connected";
+    return;
+  }
+  $("workerSetupCard").classList.add("hidden");
   try {
     const r = await fetch(`${API_BASE}/api/health`);
     const health = await r.json();
     $("backendInfo").textContent = `STT: ${health.stt_backend} · Lips: ${health.lip_backend}`;
-    $("smtpBadge").textContent = health.smtp_configured ? "Email ready" : "Local archive";
+    $("smtpBadge").textContent = health.smtp_configured ? "Email ready" : "Cron / Local";
     if (health.auth_required) {
       const check = await apiFetch("/api/auth/check").catch(() => null);
       if (!check || !check.ok) {
@@ -150,8 +178,12 @@ async function initBackend() {
     }
     await Promise.all([loadDrills(), refreshMetrics()]);
   } catch {
-    $("statusKicker").textContent = "Server offline";
+    $("statusKicker").textContent = "Worker unreachable";
     $("backendInfo").textContent = `Could not reach ${API_BASE}`;
+    if (IS_GITHUB_PAGES) {
+      $("workerSetupCard").classList.remove("hidden");
+      $("workerSetupInput").value = API_BASE;
+    }
   }
 }
 
@@ -174,12 +206,20 @@ $("authForm").addEventListener("submit", async (e) => {
   }
 });
 
-$("saveServerUrlBtn").addEventListener("click", () => {
-  const url = $("serverUrlInput").value.trim().replace(/\/+$/, "");
+function setWorkerUrl(rawUrl) {
+  const url = (rawUrl || "").trim().replace(/\/+$/, "");
   if (!url) return;
   API_BASE = url;
   localStorage.setItem("quietvoice:api_base", url);
+  $("serverUrlInput").value = url;
+  $("workerSetupInput").value = url;
   initBackend();
+}
+
+$("saveServerUrlBtn").addEventListener("click", () => setWorkerUrl($("serverUrlInput").value));
+$("workerSetupForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  setWorkerUrl($("workerSetupInput").value);
 });
 
 async function loadDrills() {
@@ -607,8 +647,10 @@ $("sendReportBtn").addEventListener("click", async () => {
     const r = await apiFetch("/api/report/send", { method: "POST" });
     const data = await r.json();
     $("reportStatus").textContent = data.delivered
-      ? `Emailed daily summary to ${data.to}.`
-      : `Saved locally (${data.path}) — add Gmail SMTP in Railway/env to email.`;
+      ? `Report dispatched (${data.to}).`
+      : data.path
+        ? `Saved locally (${data.path}) — configure Gmail secrets to email.`
+        : `Not dispatched (${data.to || "add GITHUB_DISPATCH_TOKEN secret on Worker"}).`;
   } catch (err) {
     $("reportStatus").textContent = `Could not send: ${err.message}`;
   }

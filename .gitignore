@@ -27,3 +27,8 @@ recordings/
 .vscode/
 .idea/
 .pytest_cache/
+
+# Cloudflare Worker & GitHub Pages build artifacts
+worker/node_modules/
+worker/.wrangler/
+_site/

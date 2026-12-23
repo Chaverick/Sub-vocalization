@@ -1,0 +1,49 @@
+name: Quiet Voice Email Reports
+
+on:
+  repository_dispatch:
+    types: [milestone-hit, manual-daily-report]
+  schedule:
+    # Check every 15 minutes for sessions idle >= 30 minutes
+    - cron: "*/15 * * * *"
+    # Daily End-of-Day Summary (04:00 UTC = 8 PM PST / 9 PM PDT)
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+    inputs:
+      report_type:
+        description: "Report to send (auto = pending sessions, daily = EOD summary, sessions = idle sessions only)"
+        required: false
+        default: "daily"
+        type: choice
+        options:
+          - daily
+          - sessions
+          - auto
+      force_send:
+        description: "Send even if 0 clips logged today"
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  send-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Gmail Shadow Reporter
+        env:
+          WORKER_URL: ${{ secrets.WORKER_URL }}
+          APP_PASSCODE: ${{ secrets.APP_PASSCODE }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          REPORT_TO_EMAIL: ${{ secrets.REPORT_TO_EMAIL }}
+          DASHBOARD_URL: "https://chaverick.github.io/Sub-vocalization/"
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
+          SCHEDULE_CRON: ${{ github.event.schedule }}
+          REPORT_TYPE: ${{ github.event.inputs.report_type || 'auto' }}
+          FORCE_SEND: ${{ github.event.inputs.force_send || 'false' }}
+          EVENT_PAYLOAD: ${{ toJson(github.event.client_payload) }}
+        run: python3 scripts/send_shadow_report.py

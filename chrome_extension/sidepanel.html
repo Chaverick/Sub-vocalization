@@ -67,6 +67,25 @@
          TAB 1: TODAY
          ================================================================== -->
     <main id="view-today" class="view active">
+      <!-- Shown once on GitHub Pages until the user pastes their Cloudflare Worker URL -->
+      <section id="workerSetupCard" class="card stack-sm hidden">
+        <div class="section-label">One-time connection</div>
+        <div class="item-title">Connect your Cloudflare Worker</div>
+        <p class="micro-sub">
+          Paste your Worker URL (e.g. <code>https://subvocalization-api.&lt;you&gt;.workers.dev</code>) once to enable Voice + Lip learning and email reports.
+        </p>
+        <form id="workerSetupForm" class="auth-form">
+          <input
+            id="workerSetupInput"
+            type="url"
+            class="text-input"
+            placeholder="https://subvocalization-api.your-subdomain.workers.dev"
+            required
+          />
+          <button type="submit" class="btn btn-primary">Connect</button>
+        </form>
+      </section>
+
       <section class="hero">
         <p id="statusKicker" class="section-label">Connecting…</p>
         <h1 id="heroHeadline" class="hero-title">Speak softly. We're learning your lips.</h1>
@@ -283,8 +302,13 @@
         </div>
         <div id="serverUrlRow" class="setting-row hidden">
           <div style="flex:1">
-            <div class="item-title">Hosted server URL (Chrome Extension)</div>
-            <input id="serverUrlInput" type="url" class="text-input" placeholder="https://your-app.up.railway.app" />
+            <div class="item-title">Cloudflare Worker API URL</div>
+            <input
+              id="serverUrlInput"
+              type="url"
+              class="text-input"
+              placeholder="https://subvocalization-api.your-subdomain.workers.dev"
+            />
           </div>
           <button id="saveServerUrlBtn" class="btn btn-subtle">Save</button>
         </div>

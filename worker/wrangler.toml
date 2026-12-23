@@ -1,0 +1,26 @@
+name = "subvocalization-api"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+
+# Create once in Cloudflare Dashboard (Workers & Pages -> D1) or via GitHub Actions:
+#   database_name = "subvocalization-db"
+# Then paste the generated database_id below (or override via CF_D1_DATABASE_ID in deploy workflow).
+[[d1_databases]]
+binding = "DB"
+database_name = "subvocalization-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[vars]
+ALLOWED_ORIGINS = "https://chaverick.github.io,http://localhost:8765,http://127.0.0.1:8765"
+GEMINI_MODEL = "gemini-3-flash-preview"
+LIP_TARGET_FPS = "15"
+SESSION_IDLE_MINUTES = "30"
+MIN_VAL_SAMPLES = "15"
+GITHUB_DISPATCH_REPO = "Chaverick/Sub-vocalization"
+REPORT_TIMEZONE = "America/Los_Angeles"
+
+# Worker Secrets (set in Cloudflare Dashboard -> Worker -> Settings -> Variables & Secrets):
+# - GEMINI_API_KEY        : Google AI Studio API key (for Voice STT + 15 FPS Lip-Only Shadow Eval)
+# - APP_PASSCODE          : Personal passcode locking your API + UI + GitHub Actions report fetch
+# - GITHUB_DISPATCH_TOKEN : Optional fine-grained GitHub PAT (Contents: Read & Write) for instant milestone emails
