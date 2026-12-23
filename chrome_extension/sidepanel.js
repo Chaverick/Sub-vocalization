@@ -68,6 +68,10 @@ function getPasscode() {
 }
 
 async function apiFetch(path, options = {}) {
+  if (!API_BASE) {
+    $("workerSetupCard").classList.remove("hidden");
+    throw new Error("Connect your Cloudflare Worker above first");
+  }
   const headers = new Headers(options.headers || {});
   const code = getPasscode();
   if (code) headers.set("X-App-Passcode", code);
