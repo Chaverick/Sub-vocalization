@@ -5,6 +5,7 @@ on:
     branches: ["main"]
     paths:
       - "worker/**"
+      - "scripts/provision_cloudflare.py"
       - ".github/workflows/deploy-worker.yml"
   workflow_dispatch:
 
@@ -31,42 +32,58 @@ jobs:
           npm run typecheck
           npm test
 
-      - name: Check Cloudflare deploy secrets
+      - name: Check Cloudflare deploy token
         id: cf_check
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CF_D1_ID: ${{ secrets.CF_D1_DATABASE_ID }}
         run: |
-          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ] && [ -n "$CF_D1_ID" ]; then
+          if [ -n "$CF_TOKEN" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "Skipping Cloudflare deploy: add CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, and CF_D1_DATABASE_ID in GitHub Repository Secrets, then re-run this workflow."
+            echo "Skipping Cloudflare deploy: add CLOUDFLARE_API_TOKEN in GitHub Repository Secrets, then re-run this workflow."
           fi
 
-      - name: Inject D1 database_id into wrangler.toml
+      - name: Auto-provision Account ID & D1 database (subvocalization-db)
         if: steps.cf_check.outputs.ready == 'true'
         env:
-          CF_D1_ID: ${{ secrets.CF_D1_DATABASE_ID }}
-        run: |
-          python3 -c '
-          import os, pathlib
-          p = pathlib.Path("wrangler.toml")
-          txt = p.read_text(encoding="utf-8")
-          p.write_text(txt.replace("REPLACE_WITH_YOUR_D1_DATABASE_ID", os.environ["CF_D1_ID"].strip()), encoding="utf-8")
-          '
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_D1_DATABASE_ID: ${{ secrets.CF_D1_DATABASE_ID }}
+          WRANGLER_TOML: wrangler.toml
+        run: python3 ../scripts/provision_cloudflare.py
 
       - name: Apply D1 Migrations (remote)
         if: steps.cf_check.outputs.ready == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler d1 migrations apply subvocalization-db --remote
+        run: npx wrangler d1 migrations apply subvocalization-db --remote --force
 
       - name: Deploy Worker to Cloudflare
         if: steps.cf_check.outputs.ready == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler deploy
+
+      - name: Sync Worker Runtime Secrets from GitHub Secrets
+        if: steps.cf_check.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          APP_PASSCODE: ${{ secrets.APP_PASSCODE }}
+          GITHUB_DISPATCH_TOKEN: ${{ secrets.GITHUB_DISPATCH_TOKEN }}
+        run: |
+          for name in GEMINI_API_KEY APP_PASSCODE GITHUB_DISPATCH_TOKEN; do
+            val="${!name}"
+            if [ -n "$val" ]; then
+              printf '%s' "$val" | npx wrangler secret put "$name"
+              echo "Synced Worker secret: $name"
+            fi
+          done
+
+      - name: Print Live Worker URL
+        if: steps.cf_check.outputs.ready == 'true'
+        run: |
+          if [ -n "${LIVE_WORKER_URL:-}" ]; then
+            echo "Live Worker URL: $LIVE_WORKER_URL"
+          fi
